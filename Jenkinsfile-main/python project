@@ -1,0 +1,42 @@
+pipeline{
+    agent {
+        label 'red'
+    }    
+    environment{
+        cred = credentials('aws-key')
+        dockerhub_cred = credentials('docker-cred')
+    }
+    stages{
+        stage('checkout'){
+            steps{
+                checkout changelog: false, poll: false, scm: scmGit(branches: [[name: '*/main']], extensions: [], userRemoteConfigs: [[url: 'https://github.com/DevopsWorking/Python-Code-Jenkins.git']])
+            }
+        }
+        stage('build'){
+            steps{
+                sh 'sudo yum install pip -y'
+                sh 'pip install -r requirements.txt'
+            }
+        }
+        stage('docker build'){
+            steps{
+                sh 'docker build -t tampoohoonm/test .'
+                sh "echo $dockerhub_cred_PSW | docker login -u $dockerhub_cred_USR --password-stdin"
+                sh 'docker push tampoohoonm/test:latest'
+            }
+        }
+         stage('aws install'){
+            steps{
+                sh 'aws --version'
+            }
+        }
+        stage('Kubernetes deploy'){
+            steps{
+                sh 'aws eks update-kubeconfig --region us-east-1 --name test'
+                sh 'kubectl version --client'
+                sh 'kubectl apply -f Application.yaml'
+                sh 'kubectl rollout restart deployment/project-k8s-deployment'
+            }
+        }
+    }
+}

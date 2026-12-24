@@ -1,0 +1,32 @@
+pipeline{
+    agent any
+    tools{
+        maven 'Maven'
+    }
+    environment{
+        cred = credentials('aws-key')
+    }
+    stages{
+        stage('Checkout stage'){
+            steps{
+                checkout scmGit(branches: [[name: '*/master']], extensions: [], userRemoteConfigs: [[url: 'https://github.com/DevopsWorking/addressbook.git']])
+            }
+        }
+        stage('Maven Build'){
+            steps{
+                sh 'mvn package'
+            }
+        }
+        stage('Docker Build'){
+            steps{
+                sh 'docker build -t 381492204839.dkr.ecr.us-east-1.amazonaws.com/privaterepo:${BUILD_NUMBER} .'
+            }
+        }
+        stage('ECR push'){
+            steps{
+                sh 'aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 381492204839.dkr.ecr.us-east-1.amazonaws.com'
+                sh 'docker push 381492204839.dkr.ecr.us-east-1.amazonaws.com/privaterepo:${BUILD_NUMBER}'
+            }
+        }
+    }
+}

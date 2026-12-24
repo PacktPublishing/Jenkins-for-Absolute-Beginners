@@ -1,0 +1,64 @@
+pipeline {
+    agent any
+    environment{
+        dockerhub_cred = credentials('docker')
+        cred = credentials('aws-key')
+
+    }
+
+    stages {
+        stage('checkout'){
+            steps{
+                checkout scmGit(branches: [[name: '*/main']], extensions: [], userRemoteConfigs: [[url: 'https://github.com/DevopsWorking/PHP-code-Jenkins.git']])
+            }
+        }
+        
+        stage('build stage'){
+            steps{
+                sh 'composer install'
+            }
+        }
+        
+        stage('Build Docker Image') {
+            steps {
+                script {
+                    echo "docker stage"
+                    sh 'docker build -t tampoohoonm/test .'
+                    sh "echo $dockerhub_cred_PSW | docker login -u $dockerhub_cred_USR --password-stdin"
+                    sh 'docker push tampoohoonm/test:latest'
+                }
+            }
+        }
+        
+        stage('aws install'){
+            steps{
+                sh 'aws --version'
+            }
+        }
+        stage('Kubernetes deploy'){
+            steps{
+                sh 'aws eks update-kubeconfig --region us-east-1 --name test'
+                sh 'kubectl version --client'
+                //sh 'kubectl apply -f Application.yaml -n production'
+            }
+        }
+        stage('Kubernetes DEV deploy'){
+            steps{
+                sh 'kubectl apply -f deployment-dev.yaml -n dev'
+            }
+        }        
+        stage('Kubernetes STAGING deploy'){
+            steps{
+                sh 'kubectl apply -f deployment-staging.yaml -n staging'
+            }
+        }        
+        stage('Kubernetes PROD deploy'){
+            steps{
+                script{
+                    def approval = input id: 'Deployment', message: 'Approval for Production Deployment', submitter: 'admin'
+                }
+                sh 'kubectl apply -f deployment-prod.yaml -n production'
+            }
+        }
+    }
+}
